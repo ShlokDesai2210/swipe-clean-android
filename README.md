@@ -1,5 +1,7 @@
 # Swipe Clean
 
+![Swipe Clean logo](branding/swipe-clean-logo.svg)
+
 Swipe Clean is an Android app for reviewing recent photos and videos one at a time, keeping media on-device and requiring Android confirmation before deleting selected items.
 
 ## Project
@@ -39,14 +41,3 @@ Documents are not included yet; they should be added through Android's Storage A
 ## License
 
 No license has been assigned yet. Contact the repository owner before reusing or distributing this project's code.
-- Requests access to photos and videos through Android's media permissions.
-- Shows recent images and videos one at a time, with swipe gestures and accessible action buttons.
-- Adds left-swiped items to a review queue; swiping never deletes anything immediately.
-- Shows a deletion review with estimated space savings, then uses Android's system delete-confirmation flow.
-- Keeps all media processing on-device. There is no account, network access, or upload service.
-
-Documents are not included yet; they should be added through Android's Storage Access Framework in a separate flow.
-
-## Build
-
-Open this folder in Android Studio with JDK 17 and Android SDK Platform 35 installed, then sync the Gradle project and run the `app` configuration on an Android 11+ device or emulator. From PowerShell, build with `.\gradlew.bat :app:assembleDebug`.

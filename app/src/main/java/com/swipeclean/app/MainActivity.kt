@@ -699,7 +699,7 @@ private fun ActionButton(
 private fun BrandMark() {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Box(
-            Modifier.size(34.dp).clip(RoundedCornerShape(11.dp)).background(Mint),
+            Modifier.size(34.dp).clip(RoundedCornerShape(11.dp)).background(Panel),
             contentAlignment = Alignment.Center,
         ) {
             androidx.compose.foundation.Image(

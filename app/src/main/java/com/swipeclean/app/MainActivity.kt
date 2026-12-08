@@ -2,9 +2,12 @@ package com.swipeclean.app
 
 import android.Manifest
 import android.app.Activity
+import android.content.ActivityNotFoundException
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.MediaStore
@@ -32,16 +35,21 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.FolderOpen
+import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Swipe
@@ -55,7 +63,9 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -130,6 +140,11 @@ private fun SwipeCleanApp() {
     var notice by remember { mutableStateOf<String?>(null) }
     var currentIndex by remember { mutableStateOf(0) }
     var showingReview by remember { mutableStateOf(false) }
+    var showingSupport by remember { mutableStateOf(false) }
+    var weeklyRemindersEnabled by remember {
+        mutableStateOf(ReminderScheduler.areRemindersEnabled(context))
+    }
+    var supportNotice by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
 
     fun refreshMedia() {
@@ -165,6 +180,18 @@ private fun SwipeCleanApp() {
         permissionsGranted = hasMediaPermission(context)
         if (permissionsGranted) refreshMedia()
     }
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        if (granted) {
+            ReminderScheduler.enableWeeklyReminder(context)
+            weeklyRemindersEnabled = true
+            supportNotice = "Weekly reminders are on. You can turn them off here anytime."
+        } else {
+            weeklyRemindersEnabled = false
+            supportNotice = "Notifications are off. Allow them in Android settings to enable reminders."
+        }
+    }
     val deleteLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartIntentSenderForResult(),
     ) { result ->
@@ -193,6 +220,26 @@ private fun SwipeCleanApp() {
         if (permissionsGranted) refreshMedia()
     }
 
+    fun setWeeklyRemindersEnabled(enabled: Boolean) {
+        if (!enabled) {
+            ReminderScheduler.disableReminder(context)
+            weeklyRemindersEnabled = false
+            supportNotice = "Weekly reminders are off."
+        } else if (
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.POST_NOTIFICATIONS,
+            ) != PackageManager.PERMISSION_GRANTED
+        ) {
+            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            ReminderScheduler.enableWeeklyReminder(context)
+            weeklyRemindersEnabled = true
+            supportNotice = "Weekly reminders are on. You can turn them off here anytime."
+        }
+    }
+
     Surface(modifier = Modifier.fillMaxSize(), color = Ink) {
         when {
             showingReview -> ReviewScreen(
@@ -217,6 +264,14 @@ private fun SwipeCleanApp() {
                         }
                     }
                 },
+            )
+            showingSupport -> SupportScreen(
+                remindersEnabled = weeklyRemindersEnabled,
+                notice = supportNotice,
+                onBack = { showingSupport = false },
+                onToggleReminders = ::setWeeklyRemindersEnabled,
+                onDismissNotice = { supportNotice = null },
+                onLinkError = { message -> supportNotice = message },
             )
             !permissionsGranted -> PermissionScreen(
                 onRequest = {
@@ -244,6 +299,7 @@ private fun SwipeCleanApp() {
                     notice = "Added to review. Nothing has been deleted."
                 },
                 onOpenReview = { showingReview = true },
+                onOpenSupport = { showingSupport = true },
                 onRescan = ::refreshMedia,
             )
         }
@@ -297,6 +353,7 @@ private fun HomeScreen(
     onKeep: () -> Unit,
     onQueueDelete: (MediaAsset) -> Unit,
     onOpenReview: () -> Unit,
+    onOpenSupport: () -> Unit,
     onRescan: () -> Unit,
 ) {
     Column(
@@ -312,15 +369,17 @@ private fun HomeScreen(
         ) {
             BrandMark()
             Spacer(Modifier.weight(1f))
+            if (queued.isNotEmpty()) {
+                TextButton(onClick = onOpenReview) {
+                    Icon(Icons.Default.DeleteOutline, contentDescription = null, tint = Rose)
+                    Text("${queued.size}", color = Color.White)
+                }
+            }
+            IconButton(onClick = onOpenSupport) {
+                Icon(Icons.Default.FavoriteBorder, contentDescription = "Support Swipe Clean", tint = Mint)
+            }
             IconButton(onClick = onRescan) {
                 Icon(Icons.Default.Image, contentDescription = "Rescan media", tint = Muted)
-            }
-            if (queued.isNotEmpty()) {
-                OutlinedButton(onClick = onOpenReview, shape = RoundedCornerShape(14.dp)) {
-                    Icon(Icons.Default.DeleteOutline, contentDescription = null, tint = Rose)
-                    Spacer(Modifier.width(6.dp))
-                    Text("${queued.size} to review", color = Color.White)
-                }
             }
         }
 
@@ -383,6 +442,132 @@ private fun HomeScreen(
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun SupportScreen(
+    remindersEnabled: Boolean,
+    notice: String?,
+    onBack: () -> Unit,
+    onToggleReminders: (Boolean) -> Unit,
+    onDismissNotice: () -> Unit,
+    onLinkError: (String) -> Unit,
+) {
+    val context = LocalContext.current
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 20.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            IconButton(onClick = onBack) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+            }
+            Text("Support Swipe Clean", fontSize = 23.sp, fontWeight = FontWeight.Bold)
+        }
+
+        BrandMark()
+        Spacer(Modifier.height(20.dp))
+        Text("Free. Ad-free. Made for your phone.", fontSize = 24.sp, fontWeight = FontWeight.Bold)
+        Text(
+            "If Swipe Clean is useful, you can follow the project or connect with its developer. No payment or account is required.",
+            color = Muted,
+            fontSize = 14.sp,
+            lineHeight = 21.sp,
+            modifier = Modifier.padding(top = 8.dp, bottom = 20.dp),
+        )
+
+        OutlinedButton(
+            onClick = {
+                openExternalLink(
+                    context,
+                    "https://github.com/ShlokDesai2210/swipe-clean-android",
+                    onLinkError,
+                )
+            },
+            modifier = Modifier.fillMaxWidth().height(52.dp),
+            shape = RoundedCornerShape(16.dp),
+        ) {
+            Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null, tint = Mint)
+            Spacer(Modifier.width(10.dp))
+            Text("View the project on GitHub", color = Color.White)
+        }
+        Spacer(Modifier.height(10.dp))
+        OutlinedButton(
+            onClick = {
+                openExternalLink(
+                    context,
+                    "https://www.linkedin.com/in/shlokdesai2210/",
+                    onLinkError,
+                )
+            },
+            modifier = Modifier.fillMaxWidth().height(52.dp),
+            shape = RoundedCornerShape(16.dp),
+        ) {
+            Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null, tint = Mint)
+            Spacer(Modifier.width(10.dp))
+            Text("Connect on LinkedIn", color = Color.White)
+        }
+
+        Spacer(Modifier.height(24.dp))
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(18.dp))
+                .background(Panel)
+                .padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                Icons.Default.NotificationsActive,
+                contentDescription = null,
+                tint = Mint,
+                modifier = Modifier.size(24.dp),
+            )
+            Column(modifier = Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                Text("Weekly cleanup reminder", fontWeight = FontWeight.SemiBold)
+                Text(
+                    "Optional, on this device, and easy to turn off. Never based on how often you open the app.",
+                    color = Muted,
+                    fontSize = 12.sp,
+                    lineHeight = 18.sp,
+                    modifier = Modifier.padding(top = 4.dp),
+                )
+            }
+            Switch(
+                checked = remindersEnabled,
+                onCheckedChange = onToggleReminders,
+            )
+        }
+
+        if (notice != null) {
+            Spacer(Modifier.height(12.dp))
+            NoticeBar(notice = notice, onDismiss = onDismissNotice)
+        }
+
+        Text(
+            "Reminders are scheduled locally. Swipe Clean does not send your usage data to a server.",
+            color = Muted,
+            fontSize = 12.sp,
+            lineHeight = 18.sp,
+            modifier = Modifier.padding(top = 12.dp, bottom = 24.dp),
+        )
+    }
+}
+
+private fun openExternalLink(context: Context, url: String, onFailure: (String) -> Unit) {
+    try {
+        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+    } catch (error: ActivityNotFoundException) {
+        onFailure("No browser app is available to open this link.")
     }
 }
 
@@ -499,7 +684,7 @@ private fun ReviewScreen(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             IconButton(onClick = onBack) {
-                Icon(Icons.Default.ArrowBack, contentDescription = "Back")
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
             }
             Column {
                 Text("Your review", fontSize = 24.sp, fontWeight = FontWeight.Bold)

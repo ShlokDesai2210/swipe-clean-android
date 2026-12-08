@@ -19,6 +19,8 @@ Swipe Clean is an Android app for reviewing recent photos and videos one at a ti
 - Inspect selected files and potential space savings before proceeding.
 - Confirm deletion through Android's system confirmation dialog.
 - Process media locally; nothing is uploaded.
+- Stay ad-free, with optional weekly on-device cleanup reminders.
+- Open the project on GitHub or connect with the developer on LinkedIn from the Support screen.
 
 ## Build and run
 
@@ -36,7 +38,7 @@ The APK is written to `app\build\outputs\apk\debug\app-debug.apk`.
 
 ## Scope
 
-Documents are not included yet; they should be added through Android's Storage Access Framework in a separate flow. The MVP intentionally has no backend.
+Documents are not included yet; they should be added through Android's Storage Access Framework in a separate flow. The app has no backend; weekly reminders are opt-in, scheduled on-device, and require Android notification permission.
 
 ## License
 
